@@ -211,12 +211,11 @@ const DEALS_PAR_PAGE = 3;      // nombre de deals affichés en même temps
 const DEALS_MAX = 12;          // nombre de deals gardés au total
 const DEALS_SEC = 20;          // secondes entre deux pages de deals
 // Chaînes YouTube surveillées. "id" = identifiant de chaîne (commence par UC, 24 caractères).
-// Pour McFly & Carlito : colle ici leur identifiant (voir les explications), tant qu'il est vide la chaîne est ignorée.
 const YT = [
   { nom: "Galax",           id: "UCDlg0T0r9v2_XRCG8yqB2vQ" },
   { nom: "McFly & Carlito", id: "UCDPK_MTu3uTUFJXRVcTJcEw" }
 ];
-const YT_HEURES = 48;          // une vidéo reste affichée tant qu'elle a moins de 48 h
+const YT_HEURES = 48;          // une vidéo reste affichée tant qu'elle a moins de 48 h (mets 168 pour 7 jours)
 const YT_SEC = 20;             // s'il y a plusieurs vidéos récentes, secondes entre deux
 // ========================
 
@@ -327,20 +326,24 @@ RADIOS.forEach((r, i) => {
   rbtns.appendChild(b);
 });
 
+let annDiag = "";
 async function fluxAnnuaire(r) {
   const q = encodeURIComponent(r.recherche || r.nom);
+  let ko = 0;
   for (const serveur of SERVEURS_RADIO) {
     try {
       const resp = await fetch(serveur + "/json/stations/search?name=" + q + "&countrycode=" + r.pays +
         "&hidebroken=true&order=clickcount&reverse=true&limit=30");
-      if (!resp.ok) continue;
+      if (!resp.ok) { ko++; continue; }
       const liste = (await resp.json()).filter(x => (x.url_resolved || "").startsWith("https://"));   // https seulement
       if (!liste.length) continue;
       const exact = x => r.noms.includes((x.name || "").trim().toLowerCase()) ? 1 : 0;
       liste.sort((a, b) => exact(b) - exact(a));
+      annDiag = "";
       return liste.slice(0, 6).map(x => x.url_resolved);
-    } catch (e) { /* serveur suivant */ }
+    } catch (e) { ko++; }
   }
+  annDiag = ko === SERVEURS_RADIO.length ? "annuaire injoignable" : "annuaire sans flux https";
   return [];
 }
 
@@ -355,6 +358,7 @@ function arreter() {
 
 let essaiNum = 0, cherche = false;
 // Essaie une adresse : renvoie true si le son démarre, false si erreur ou rien au bout de 12 s
+let diag = "";
 function essayer(url) {
   return new Promise(fin => {
     let fini = false;
@@ -364,11 +368,12 @@ function essayer(url) {
       audio.removeEventListener("playing", ok1); audio.removeEventListener("error", ko1);
       fin(ok);
     };
-    const ok1 = () => fermer(true), ko1 = () => fermer(false);
-    const t = setTimeout(() => fermer(false), 12000);
+    const ok1 = () => fermer(true);
+    const ko1 = () => { diag = "erreur " + (audio.error ? audio.error.code : "?"); fermer(false); };
+    const t = setTimeout(() => { diag = "délai dépassé"; fermer(false); }, 12000);
     audio.addEventListener("playing", ok1); audio.addEventListener("error", ko1);
     audio.src = url;
-    audio.play().catch(() => fermer(false));
+    audio.play().catch(e => { diag = e.name; fermer(false); });
   });
 }
 
@@ -399,7 +404,7 @@ async function basculer(i) {
   if (!ok) {
     audio.removeAttribute("src"); audio.load();
     courant = -1;
-    majRadio("Radio", "Flux introuvable pour " + r.nom, false);
+    majRadio("Radio", "Introuvable : " + diag + (annDiag ? " · " + annDiag : ""), false);
   }
 }
 audio.addEventListener("playing", () => { if (courant >= 0) majRadio(RADIOS[courant].nom, "En direct", true); });
