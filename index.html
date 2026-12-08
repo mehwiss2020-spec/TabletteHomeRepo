@@ -54,15 +54,12 @@
   .rvol svg { width: min(5vw, 4vh); height: min(5vw, 4vh); flex: none; }
   .rvol input { flex: 1; accent-color: var(--blue); height: 32px; }
 
-  .title { font-size: min(3.3vw, 2.9vh); font-weight: 600; margin-top: 0.4vmin; }
-  .news { display: flex; flex-direction: column; gap: 1.8vmin; flex: 1; min-height: 0; overflow: hidden; }
-  .item { padding: 2.6vmin 3.6vmin; border-radius: 3.4vmin; background: var(--card);
-    font-size: min(3.2vw, 2.7vh); line-height: 1.35; transition: opacity .6s; }
-  .item.fade { opacity: 0; }
-  .item small { display: block; color: var(--muted); font-size: min(2.5vw, 2.1vh); margin-bottom: .6vmin; }
-
-  .foot { display: flex; justify-content: space-between; align-items: center; gap: 2vmin; }
-  #err { color: #ff9a9a; font-size: min(2.5vw, 2.2vh); }
+  .foot { display: flex; justify-content: space-between; align-items: center; gap: 2vmin; margin-top: auto; }
+  .bat { display: flex; align-items: center; gap: 1.6vmin; background: var(--card); border-radius: 4vmin; padding: 1.8vmin 3.6vmin; font-size: min(3vw, 2.6vh); }
+  .bat svg { width: min(6vw, 4.6vh); height: min(6vw, 4.6vh); }
+  .bat[hidden] { display: none; }
+  .bat.low { color: #ff9a9a; }
+  #err { color: #ff9a9a; font-size: min(2.5vw, 2.2vh); flex: 1; text-align: center; }
   a.gh { color: var(--txt); text-decoration: none; background: var(--card); border-radius: 4vmin;
     padding: 1.8vmin 3.6vmin; font-size: min(3vw, 2.6vh); }
 
@@ -71,12 +68,10 @@
     .head { grid-column: 1; grid-row: 1; }
     .now { grid-column: 1; grid-row: 2; }
     .hours { grid-column: 1; grid-row: 3; }
-    .radio { grid-column: 1; grid-row: 4; align-self: start; }
-    .side { grid-column: 2; grid-row: 1 / 5; display: flex; flex-direction: column; gap: 2vmin; min-height: 0; }
+    .radio { grid-column: 2; grid-row: 1 / 4; align-self: center; }
     .foot { grid-column: 1 / 3; grid-row: 5; }
     #time { font-size: min(13vw, 22vh); }
   }
-  @media (orientation: portrait) { .side { display: contents; } }
 </style>
 </head>
 <body>
@@ -116,12 +111,11 @@
     <audio id="audio" preload="none"></audio>
   </div>
 
-  <div class="side">
-    <div class="title">Les infos du jour</div>
-    <div class="news" id="news"></div>
-  </div>
-
   <div class="foot">
+    <div class="bat" id="bat" hidden>
+      <svg id="batIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="8" width="17" height="9" rx="2"/><path d="M21 11v3"/><rect id="batFill" x="4" y="10" width="0" height="5" fill="currentColor" stroke="none"/></svg>
+      <span id="batTxt"></span>
+    </div>
     <div id="err"></div>
     <a class="gh" href="https://home.google.com/">Lumières &amp; prises</a>
   </div>
@@ -132,12 +126,6 @@
 const CITY = "Paris";
 const LAT = 48.8566;
 const LON = 2.3522;
-const FEEDS = [
-  { nom: "franceinfo", url: "https://www.franceinfo.fr/titres.rss" },
-  { nom: "Le Monde",   url: "https://www.lemonde.fr/rss/une.xml" }
-];
-const NB_CARTES = 2;          // titres affichés en même temps
-const ROTATION_SEC = 12;      // durée avant de changer de titres
 
 // Radios : la page cherche le flux dans l'annuaire ouvert Radio Browser.
 // "flux" : si tu connais l'adresse exacte (https://...), mets-la ici, elle sera utilisée directement.
@@ -265,7 +253,7 @@ async function trouverFlux(r) {
         "&hidebroken=true&order=clickcount&reverse=true&limit=30");
       if (!resp.ok) continue;
       const liste = (await resp.json()).filter(x =>
-        x.lastcheckok === 1 && (x.url_resolved || "").startsWith("https://"));   // https seulement
+        x.lastcheckok === 1 && (x.url_resolved || "").startsWith("https://"));
       if (!liste.length) continue;
       const exact = liste.find(x => r.noms.includes((x.name || "").trim().toLowerCase()));
       r._url = (exact || liste[0]).url_resolved;
@@ -278,7 +266,7 @@ async function trouverFlux(r) {
 function arreter() {
   audio.pause();
   audio.removeAttribute("src");
-  audio.load();                       // coupe vraiment le flux
+  audio.load();
   courant = -1;
   majRadio("Radio", "Touche une station pour écouter", false);
 }
@@ -289,7 +277,7 @@ async function basculer(i) {
   courant = i;
   majRadio(RADIOS[i].nom, "Recherche du flux…", false);
   const url = await trouverFlux(RADIOS[i]);
-  if (courant !== i) return;          // une autre station a été choisie entre-temps
+  if (courant !== i) return;
   if (!url) {
     courant = -1;
     majRadio("Radio", "Flux introuvable pour " + RADIOS[i].nom, false);
@@ -308,7 +296,7 @@ audio.addEventListener("waiting", () => { if (courant >= 0) majRadio(RADIOS[cour
 audio.addEventListener("error", () => {
   if (courant < 0) return;
   const nom = RADIOS[courant].nom;
-  RADIOS[courant]._url = null;        // on retentera la recherche au prochain appui
+  RADIOS[courant]._url = null;
   courant = -1;
   majRadio("Radio", "Flux indisponible pour " + nom, false);
 });
@@ -316,40 +304,36 @@ const vol = document.getElementById("vol");
 audio.volume = vol.value / 100;
 vol.addEventListener("input", () => { audio.volume = vol.value / 100; });
 
-/* ---------- Actualités ---------- */
-let titres = [], debut = 0;
-async function loadNews() {
-  const tous = [];
-  for (const f of FEEDS) {
+/* ---------- Batterie ---------- */
+function showBat(pct, charging) {
+  const box = document.getElementById("bat");
+  box.hidden = false;
+  box.classList.toggle("low", pct <= 15 && !charging);
+  document.getElementById("batFill").setAttribute("width", Math.max(0, Math.min(13, 13 * pct / 100)));
+  document.getElementById("batTxt").textContent = Math.round(pct) + " %" + (charging ? " · en charge" : "");
+}
+async function initBat() {
+  // 1) Fully Kiosk (réglage "Enable JavaScript Interface", licence PLUS)
+  if (window.fully && typeof fully.getBatteryLevel === "function") {
+    const maj = () => {
+      let ch = false;
+      try { ch = typeof fully.isPlugged === "function" ? !!fully.isPlugged() : false; } catch (e) {}
+      showBat(fully.getBatteryLevel(), ch);
+    };
+    maj(); setInterval(maj, 60000); return;
+  }
+  // 2) API navigateur
+  if (navigator.getBattery) {
     try {
-      const r = await fetch("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(f.url));
-      const j = await r.json();
-      if (j.status === "ok") j.items.slice(0, 10).forEach(it => tous.push({src: f.nom, titre: it.title}));
+      const b = await navigator.getBattery();
+      const maj = () => showBat(b.level * 100, b.charging);
+      maj();
+      b.addEventListener("levelchange", maj);
+      b.addEventListener("chargingchange", maj);
     } catch (e) {}
   }
-  if (tous.length) { titres = tous; debut = 0; showNews(); }
 }
-function showNews() {
-  const box = document.getElementById("news");
-  if (!titres.length) return;
-  box.innerHTML = "";
-  for (let k = 0; k < NB_CARTES; k++) {
-    const t = titres[(debut + k) % titres.length];
-    const el = document.createElement("div");
-    el.className = "item";
-    const s = document.createElement("small"); s.textContent = t.src;
-    el.appendChild(s);
-    el.appendChild(document.createTextNode(t.titre));   // texte brut, pas de HTML
-    box.appendChild(el);
-  }
-}
-function rotate() {
-  if (titres.length <= NB_CARTES) return;
-  const box = document.getElementById("news");
-  box.querySelectorAll(".item").forEach(e => e.classList.add("fade"));
-  setTimeout(() => { debut = (debut + NB_CARTES) % titres.length; showNews(); }, 600);
-}
-loadNews(); setInterval(loadNews, 20 * 60 * 1000); setInterval(rotate, ROTATION_SEC * 1000);
+initBat();
 </script>
 </body>
 </html>
