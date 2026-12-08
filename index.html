@@ -436,3 +436,208 @@ function aller(i, sens, essais) {
     document.getElementById("pcap").textContent = a.titre;   // texte brut, pas de HTML
   };
   pre.onerror = () => { if (moi === jeton) setTimeout(() => { if (moi === jeton) aller(i + sens, sens, essais + 1); }, 200); };   // image cassée : on saute
+  pre.src = a.img;
+}
+function lancerRotation() {
+  clearInterval(rotation);
+  rotation = setInterval(() => aller(cur + 1, 1), NEWS_SEC * 1000);
+}
+
+/* Glisser le doigt sur le cadre : vers la droite = info précédente, vers la gauche = info suivante.
+   Le défilement automatique reprend ensuite (le minuteur repart de zéro pour te laisser le temps de lire). */
+(function () {
+  const zone = document.getElementById("photo");
+  let x0 = null, y0 = 0;
+  zone.addEventListener("pointerdown", e => { x0 = e.clientX; y0 = e.clientY; });
+  zone.addEventListener("pointerup", e => {
+    if (x0 === null) return;
+    const dx = e.clientX - x0, dy = e.clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;   // trop court ou plutôt vertical
+    if (dx > 0) aller(cur - 1, -1); else aller(cur + 1, 1);
+    lancerRotation();
+  });
+  zone.addEventListener("pointercancel", () => { x0 = null; });
+})();
+
+loadNews(); setInterval(loadNews, 20 * 60 * 1000);
+
+/* ---------- Bons plans Dealabs ---------- */
+let deals = [], dPage = 0, dTimer = null, dBloque = false;
+async function loadDeals() {
+  try {
+    const r = await fetch("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(DEALS_URL));
+    const j = await r.json();
+    if (j.status !== "ok" || !j.items) return;
+    const liste = [];
+    j.items.forEach(it => {
+      if (liste.length >= DEALS_MAX) return;
+      const img = imageDe(it);
+      if (!img || !/^https:\/\//.test(img)) return;
+      let titre = it.title || "", temp = "";
+      const m = /^\s*(-?\d+)\s*°\s*-\s*([\s\S]*)$/.exec(titre);          // "130° - Titre du deal"
+      if (m) { temp = m[1]; titre = m[2]; }
+      const p = /(\d+(?:[.,]\d{1,2})?)\s?€/.exec(titre);                       // prix, seulement s'il est dans le titre
+      liste.push({ titre: titre, temp: temp, prix: p ? p[1].replace(".", ",") + " €" : "", img: img, lien: it.link });
+    });
+    if (!liste.length) return;
+    deals = liste;
+    const nb = Math.ceil(deals.length / DEALS_PAR_PAGE);
+    if (dPage >= nb) dPage = 0;
+    afficherDeals();
+    lancerRotationDeals();
+  } catch (e) {}
+}
+function afficherDeals() {
+  const liste = document.getElementById("dlist");
+  const debut = dPage * DEALS_PAR_PAGE;
+  const page = deals.slice(debut, debut + DEALS_PAR_PAGE);
+  liste.innerHTML = "";
+  page.forEach(d => {
+    const a = document.createElement("a");
+    a.className = "deal"; a.href = d.lien || "https://www.dealabs.com/";
+    const im = document.createElement("div"); im.className = "im";
+    const img = document.createElement("img"); img.alt = ""; img.src = d.img;
+    img.onerror = () => { img.style.visibility = "hidden"; };
+    im.appendChild(img);
+    if (d.temp) { const t = document.createElement("div"); t.className = "tp"; t.textContent = d.temp + "°"; im.appendChild(t); }
+    const tx = document.createElement("div"); tx.className = "tx";
+    const dt = document.createElement("div"); dt.className = "dt"; dt.textContent = d.titre;
+    const pr = document.createElement("div"); pr.className = "pr"; pr.textContent = d.prix;
+    tx.appendChild(dt); tx.appendChild(pr);
+    a.appendChild(im); a.appendChild(tx);
+    liste.appendChild(a);
+  });
+  document.getElementById("dcount").textContent = (debut + 1) + "–" + (debut + page.length) + " / " + deals.length;
+  document.getElementById("deals").hidden = false;
+}
+function lancerRotationDeals() {
+  clearInterval(dTimer);
+  const nb = Math.ceil(deals.length / DEALS_PAR_PAGE);
+  if (nb > 1) dTimer = setInterval(() => { dPage = (dPage + 1) % nb; afficherDeals(); }, DEALS_SEC * 1000);
+}
+/* Glisser le doigt sur les deals : droite = page précédente, gauche = page suivante. Un simple appui ouvre le deal. */
+(function () {
+  const zone = document.getElementById("dlist");
+  let x0 = null, y0 = 0;
+  zone.addEventListener("pointerdown", e => { x0 = e.clientX; y0 = e.clientY; });
+  zone.addEventListener("pointerup", e => {
+    if (x0 === null) return;
+    const dx = e.clientX - x0, dy = e.clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    dBloque = true; setTimeout(() => { dBloque = false; }, 400);
+    const nb = Math.ceil(deals.length / DEALS_PAR_PAGE);
+    if (nb > 1) {
+      dPage = (dPage + (dx > 0 ? -1 : 1) + nb) % nb;
+      afficherDeals();
+      lancerRotationDeals();
+    }
+  });
+  zone.addEventListener("pointercancel", () => { x0 = null; });
+  zone.addEventListener("click", e => { if (dBloque) e.preventDefault(); });
+})();
+loadDeals(); setInterval(loadDeals, 15 * 60 * 1000);
+
+/* ---------- Nouvelle vidéo YouTube ---------- */
+let videos = [], ytCur = 0, ytTimer = null, ytBloque = false;
+async function loadYT() {
+  const liste = [];
+  for (const c of YT) {
+    if (!c.id) continue;
+    try {
+      const r = await fetch("https://api.rss2json.com/v1/api.json?rss_url=" +
+        encodeURIComponent("https://www.youtube.com/feeds/videos.xml?channel_id=" + c.id));
+      const j = await r.json();
+      if (j.status !== "ok" || !j.items) continue;
+      j.items.slice(0, 5).forEach(it => {
+        const quand = new Date(String(it.pubDate).replace(" ", "T") + "Z");   // l'heure donnée est en UTC
+        const m = /[?&]v=([\w-]{11})/.exec(it.link || "");
+        if (!m || isNaN(quand)) return;
+        if (Date.now() - quand.getTime() > YT_HEURES * 3600000) return;       // trop ancienne
+        liste.push({ nom: c.nom, titre: it.title, id: m[1], quand: quand });
+      });
+    } catch (e) {}
+  }
+  liste.sort((a, b) => b.quand - a.quand);                                    // la plus récente d'abord
+  const carte = document.getElementById("yt");
+  if (!liste.length) { videos = []; carte.hidden = true; clearInterval(ytTimer); return; }
+  const avant = videos[ytCur] && videos[ytCur].id;
+  videos = liste;
+  const k = videos.findIndex(v => v.id === avant);
+  ytCur = k >= 0 ? k : 0;
+  afficherYT();
+  lancerRotationYT();
+}
+function afficherYT() {
+  const v = videos[ytCur];
+  if (!v) return;
+  const min = Math.max(0, Math.round((Date.now() - v.quand.getTime()) / 60000));
+  const t = min < 1 ? "à l'instant" : min < 60 ? "il y a " + min + " min" : min < 1440 ? "il y a " + Math.floor(min / 60) + " h" : "il y a " + Math.floor(min / 1440) + " j";
+  document.getElementById("ytnew").textContent = "NOUVELLE VIDÉO · " + t + (videos.length > 1 ? " · " + (ytCur + 1) + "/" + videos.length : "");
+  document.getElementById("ytch").textContent = v.nom;
+  document.getElementById("yttit").textContent = v.titre;
+  document.getElementById("ytimg").src = "https://i.ytimg.com/vi/" + v.id + "/mqdefault.jpg";
+  const carte = document.getElementById("yt");
+  carte.href = "https://www.youtube.com/watch?v=" + v.id;
+  carte.hidden = false;
+}
+function lancerRotationYT() {
+  clearInterval(ytTimer);
+  if (videos.length > 1) ytTimer = setInterval(() => { ytCur = (ytCur + 1) % videos.length; afficherYT(); }, YT_SEC * 1000);
+}
+/* Glisser le doigt sur la carte : droite = vidéo précédente, gauche = suivante. Un simple appui ouvre la vidéo dans YouTube. */
+(function () {
+  const zone = document.getElementById("yt");
+  let x0 = null, y0 = 0;
+  zone.addEventListener("pointerdown", e => { x0 = e.clientX; y0 = e.clientY; });
+  zone.addEventListener("pointerup", e => {
+    if (x0 === null) return;
+    const dx = e.clientX - x0, dy = e.clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    ytBloque = true; setTimeout(() => { ytBloque = false; }, 400);              // évite d'ouvrir YouTube après un glissement
+    if (videos.length > 1) {
+      ytCur = (ytCur + (dx > 0 ? -1 : 1) + videos.length) % videos.length;
+      afficherYT();
+      lancerRotationYT();
+    }
+  });
+  zone.addEventListener("pointercancel", () => { x0 = null; });
+  zone.addEventListener("click", e => { if (ytBloque) e.preventDefault(); });
+})();
+loadYT(); setInterval(loadYT, 10 * 60 * 1000);
+
+/* ---------- Batterie ---------- */
+function showBat(pct, charging) {
+  const box = document.getElementById("bat");
+  box.hidden = false;
+  box.classList.toggle("low", pct <= 15 && !charging);
+  document.getElementById("batFill").setAttribute("width", Math.max(0, Math.min(13, 13 * pct / 100)));
+  document.getElementById("batTxt").textContent = Math.round(pct) + " %" + (charging ? " · en charge" : "");
+}
+async function initBat() {
+  // 1) Fully Kiosk (réglage "Enable JavaScript Interface", licence PLUS)
+  if (window.fully && typeof fully.getBatteryLevel === "function") {
+    const maj = () => {
+      let ch = false;
+      try { ch = typeof fully.isPlugged === "function" ? !!fully.isPlugged() : false; } catch (e) {}
+      showBat(fully.getBatteryLevel(), ch);
+    };
+    maj(); setInterval(maj, 60000); return;
+  }
+  // 2) API navigateur
+  if (navigator.getBattery) {
+    try {
+      const b = await navigator.getBattery();
+      const maj = () => showBat(b.level * 100, b.charging);
+      maj();
+      b.addEventListener("levelchange", maj);
+      b.addEventListener("chargingchange", maj);
+    } catch (e) {}
+  }
+}
+initBat();
+</script>
+</body>
+</html>
