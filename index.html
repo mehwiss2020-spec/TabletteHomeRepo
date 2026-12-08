@@ -54,6 +54,16 @@
   .rvol svg { width: min(5vw, 4vh); height: min(5vw, 4vh); flex: none; }
   .rvol input { flex: 1; accent-color: var(--blue); height: 32px; }
 
+  /* Journal : actualités en images */
+  .photo { position: relative; overflow: hidden; flex: 1; min-height: 14vmin; background: #101722; }
+  .photo[hidden] { display: none; }
+  .photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1s; }
+  .photo img.on { opacity: 1; }
+  .photo .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 9vmin 3.4vmin 3vmin;
+    background: linear-gradient(transparent, rgba(0,0,0,.85)); color: #fff; z-index: 2; }
+  .photo .src { display: block; font-size: min(2.6vw, 2.2vh); opacity: .8; margin-bottom: .8vmin; text-transform: uppercase; letter-spacing: .08em; }
+  .photo .tit { font-size: min(4.2vw, 3.5vh); font-weight: 600; line-height: 1.25; }
+
   .foot { display: flex; justify-content: space-between; align-items: center; gap: 2vmin; margin-top: auto; }
   .bat { display: flex; align-items: center; gap: 1.6vmin; background: var(--card); border-radius: 4vmin; padding: 1.8vmin 3.6vmin; font-size: min(3vw, 2.6vh); }
   .bat svg { width: min(6vw, 4.6vh); height: min(6vw, 4.6vh); }
@@ -68,7 +78,8 @@
     .head { grid-column: 1; grid-row: 1; }
     .now { grid-column: 1; grid-row: 2; }
     .hours { grid-column: 1; grid-row: 3; }
-    .radio { grid-column: 2; grid-row: 1 / 4; align-self: center; }
+    .photo { grid-column: 2; grid-row: 1 / 4; }
+    .radio { grid-column: 2; grid-row: 4; align-self: end; }
     .foot { grid-column: 1 / 3; grid-row: 5; }
     #time { font-size: min(13vw, 22vh); }
   }
@@ -94,6 +105,11 @@
   </div>
 
   <div class="card hours" id="hours"></div>
+
+  <div class="card photo" id="photo" hidden>
+    <img id="p1" alt=""><img id="p2" alt="">
+    <div class="cap"><span class="src" id="psrc"></span><div class="tit" id="pcap"></div></div>
+  </div>
 
   <div class="card radio">
     <div class="rtop">
@@ -133,6 +149,14 @@ const RADIOS = [
   { nom: "NRJ",         recherche: "NRJ", pays: "FR", noms: ["nrj", "nrj france", "nrj paris"], flux: "" },
   { nom: "Mosaïque FM", recherche: "Mosaique", pays: "TN", noms: ["mosaique fm", "mosaïque fm", "radio mosaique fm"], flux: "" }
 ];
+const FEEDS = [
+  { nom: "À la une",    url: "https://www.franceinfo.fr/titres.rss" },
+  { nom: "Jeux vidéo",  url: "https://gamergen.com/rss" },
+  { nom: "Cinéma",      url: "https://www.allocine.fr/rss/news.xml" },
+  { nom: "Sport",       url: "http://www.lequipe.fr/rss/actu_rss.xml" },
+  { nom: "Sport",       url: "https://www.franceinfo.fr/sports.rss" }
+];
+const NEWS_SEC = 15;           // secondes entre deux articles
 // ========================
 
 const SERVEURS_RADIO = [
@@ -303,6 +327,53 @@ audio.addEventListener("error", () => {
 const vol = document.getElementById("vol");
 audio.volume = vol.value / 100;
 vol.addEventListener("input", () => { audio.volume = vol.value / 100; });
+
+/* ---------- Journal : actualités avec images ---------- */
+let articles = [], pIdx = 0, pFront = 1, rotation = null;
+function imageDe(it) {
+  let u = it.thumbnail || (it.enclosure && it.enclosure.link) || "";
+  if (!u) { const m = /<img[^>]+src=["']([^"']+)["']/i.exec(it.content || it.description || ""); if (m) u = m[1]; }
+  if (u.startsWith("//")) u = "https:" + u;
+  return u.startsWith("http://") ? "https://" + u.slice(7) : u;
+}
+async function loadNews() {
+  const tous = [];
+  for (const f of FEEDS) {
+    try {
+      const r = await fetch("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(f.url));
+      const j = await r.json();
+      if (j.status === "ok") j.items.slice(0, 12).forEach(it => {
+        const img = imageDe(it);
+        if (img && /^https:\/\//.test(img)) tous.push({ src: f.nom, titre: it.title, img: img });
+      });
+    } catch (e) {}
+  }
+  if (!tous.length) return;
+  const noms = [...new Set(FEEDS.map(f => f.nom))];
+  const par = noms.map(n => tous.filter(a => a.src === n));
+  const melange = [];
+  for (let i = 0; par.some(l => i < l.length); i++) par.forEach(l => { if (i < l.length) melange.push(l[i]); });
+  articles = melange; pIdx = 0;
+  document.getElementById("photo").hidden = false;
+  if (!rotation) { montrerArticle(); rotation = setInterval(montrerArticle, NEWS_SEC * 1000); }
+}
+function montrerArticle() {
+  if (!articles.length) return;
+  const a = articles[pIdx % articles.length]; pIdx++;
+  const cible = document.getElementById(pFront === 1 ? "p2" : "p1");
+  const autre = document.getElementById(pFront === 1 ? "p1" : "p2");
+  const pre = new Image();
+  pre.onload = () => {
+    cible.src = a.img;
+    cible.classList.add("on"); autre.classList.remove("on");
+    pFront = pFront === 1 ? 2 : 1;
+    document.getElementById("psrc").textContent = a.src;
+    document.getElementById("pcap").textContent = a.titre;
+  };
+  pre.onerror = () => { if (articles.length > 1) setTimeout(montrerArticle, 300); };
+  pre.src = a.img;
+}
+loadNews(); setInterval(loadNews, 20 * 60 * 1000);
 
 /* ---------- Batterie ---------- */
 function showBat(pct, charging) {
