@@ -56,7 +56,7 @@
   .rvol input { flex: 1; accent-color: var(--blue); height: 32px; }
 
   /* Nouvelle vidéo YouTube (petite carte) */
-  .yt { display: flex; align-items: center; gap: 2.4vmin; padding: 1.6vmin; color: var(--txt); text-decoration: none; border-radius: 3.6vmin; }
+  .yt { display: flex; align-items: center; gap: 2.4vmin; padding: 1.6vmin; color: var(--txt); text-decoration: none; border-radius: 3.6vmin; touch-action: pan-y; -webkit-user-drag: none; }
   .yt[hidden] { display: none; }
   .yt .th { position: relative; flex: none; width: min(25vw, 20vh); aspect-ratio: 16 / 9; border-radius: 2.2vmin; overflow: hidden; background: #101722; }
   .yt .th img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -182,6 +182,7 @@ const YT = [
   { nom: "McFly & Carlito", id: "UCDPK_MTu3uTUFJXRVcTJcEw" }
 ];
 const YT_HEURES = 48;          // une vidéo reste affichée tant qu'elle a moins de 48 h
+const YT_SEC = 20;             // s'il y a plusieurs vidéos récentes, secondes entre deux
 // ========================
 
 const SERVEURS_RADIO = [
@@ -430,34 +431,72 @@ function lancerRotation() {
 loadNews(); setInterval(loadNews, 20 * 60 * 1000);
 
 /* ---------- Nouvelle vidéo YouTube ---------- */
+let videos = [], ytCur = 0, ytTimer = null, ytBloque = false;
 async function loadYT() {
-  let meilleure = null;
+  const liste = [];
   for (const c of YT) {
     if (!c.id) continue;
     try {
       const r = await fetch("https://api.rss2json.com/v1/api.json?rss_url=" +
         encodeURIComponent("https://www.youtube.com/feeds/videos.xml?channel_id=" + c.id));
       const j = await r.json();
-      if (j.status !== "ok" || !j.items || !j.items.length) continue;
-      const it = j.items[0];
-      const quand = new Date(String(it.pubDate).replace(" ", "T") + "Z");   // l'heure donnée est en UTC
-      const m = /[?&]v=([\w-]{11})/.exec(it.link || "");
-      if (!m || isNaN(quand)) continue;
-      if (!meilleure || quand > meilleure.quand) meilleure = { nom: c.nom, titre: it.title, lien: it.link, id: m[1], quand: quand };
+      if (j.status !== "ok" || !j.items) continue;
+      j.items.slice(0, 5).forEach(it => {
+        const quand = new Date(String(it.pubDate).replace(" ", "T") + "Z");   // l'heure donnée est en UTC
+        const m = /[?&]v=([\w-]{11})/.exec(it.link || "");
+        if (!m || isNaN(quand)) return;
+        if (Date.now() - quand.getTime() > YT_HEURES * 3600000) return;       // trop ancienne
+        liste.push({ nom: c.nom, titre: it.title, id: m[1], quand: quand });
+      });
     } catch (e) {}
   }
+  liste.sort((a, b) => b.quand - a.quand);                                    // la plus récente d'abord
   const carte = document.getElementById("yt");
-  if (!meilleure) { carte.hidden = true; return; }
-  const min = Math.round((Date.now() - meilleure.quand.getTime()) / 60000);
-  if (min > YT_HEURES * 60) { carte.hidden = true; return; }
+  if (!liste.length) { videos = []; carte.hidden = true; clearInterval(ytTimer); return; }
+  const avant = videos[ytCur] && videos[ytCur].id;
+  videos = liste;
+  const k = videos.findIndex(v => v.id === avant);
+  ytCur = k >= 0 ? k : 0;
+  afficherYT();
+  lancerRotationYT();
+}
+function afficherYT() {
+  const v = videos[ytCur];
+  if (!v) return;
+  const min = Math.max(0, Math.round((Date.now() - v.quand.getTime()) / 60000));
   const t = min < 1 ? "à l'instant" : min < 60 ? "il y a " + min + " min" : min < 1440 ? "il y a " + Math.floor(min / 60) + " h" : "il y a " + Math.floor(min / 1440) + " j";
-  document.getElementById("ytnew").textContent = "NOUVELLE VIDÉO · " + t;
-  document.getElementById("ytch").textContent = meilleure.nom;
-  document.getElementById("yttit").textContent = meilleure.titre;
-  document.getElementById("ytimg").src = "https://i.ytimg.com/vi/" + meilleure.id + "/mqdefault.jpg";
-  carte.href = "https://www.youtube.com/watch?v=" + meilleure.id;
+  document.getElementById("ytnew").textContent = "NOUVELLE VIDÉO · " + t + (videos.length > 1 ? " · " + (ytCur + 1) + "/" + videos.length : "");
+  document.getElementById("ytch").textContent = v.nom;
+  document.getElementById("yttit").textContent = v.titre;
+  document.getElementById("ytimg").src = "https://i.ytimg.com/vi/" + v.id + "/mqdefault.jpg";
+  const carte = document.getElementById("yt");
+  carte.href = "https://www.youtube.com/watch?v=" + v.id;
   carte.hidden = false;
 }
+function lancerRotationYT() {
+  clearInterval(ytTimer);
+  if (videos.length > 1) ytTimer = setInterval(() => { ytCur = (ytCur + 1) % videos.length; afficherYT(); }, YT_SEC * 1000);
+}
+/* Glisser le doigt sur la carte : droite = vidéo précédente, gauche = suivante. Un simple appui ouvre la vidéo dans YouTube. */
+(function () {
+  const zone = document.getElementById("yt");
+  let x0 = null, y0 = 0;
+  zone.addEventListener("pointerdown", e => { x0 = e.clientX; y0 = e.clientY; });
+  zone.addEventListener("pointerup", e => {
+    if (x0 === null) return;
+    const dx = e.clientX - x0, dy = e.clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    ytBloque = true; setTimeout(() => { ytBloque = false; }, 400);              // évite d'ouvrir YouTube après un glissement
+    if (videos.length > 1) {
+      ytCur = (ytCur + (dx > 0 ? -1 : 1) + videos.length) % videos.length;
+      afficherYT();
+      lancerRotationYT();
+    }
+  });
+  zone.addEventListener("pointercancel", () => { x0 = null; });
+  zone.addEventListener("click", e => { if (ytBloque) e.preventDefault(); });
+})();
 loadYT(); setInterval(loadYT, 10 * 60 * 1000);
 
 /* ---------- Batterie ---------- */
