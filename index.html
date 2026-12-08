@@ -11,29 +11,48 @@
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     overflow: hidden; -webkit-user-select: none; user-select: none; }
   button { font-family: inherit; color: inherit; border: 0; cursor: pointer; }
-  .wrap { height: 100%; display: flex; flex-direction: column; gap: 2.2vmin; padding: 4vmin; }
+  .wrap { height: 100%; display: flex; flex-direction: column; gap: 1.6vmin; padding: 3.4vmin; }
 
   .head { display: flex; justify-content: space-between; align-items: flex-end; }
-  #hello { font-size: min(4vw, 3.4vh); color: var(--muted); }
-  #time { font-size: min(19vw, 14vh); font-weight: 300; letter-spacing: -0.03em; line-height: 1.05; }
-  .dd { text-align: right; padding-bottom: 1.6vmin; }
-  #day { font-size: min(4.4vw, 3.8vh); font-weight: 600; text-transform: capitalize; }
-  #date { font-size: min(3.4vw, 3vh); color: var(--muted); }
+  #hello { font-size: min(3.6vw, 3vh); color: var(--muted); }
+  #time { font-size: min(17vw, 11vh); font-weight: 300; letter-spacing: -0.03em; line-height: 1.05; }
+  .dd { text-align: right; padding-bottom: 1vmin; }
+  #day { font-size: min(4vw, 3.4vh); font-weight: 600; text-transform: capitalize; }
+  #date { font-size: min(3.2vw, 2.7vh); color: var(--muted); }
 
-  .card { background: var(--card); border-radius: 4.5vmin; }
-  .meteo { display: flex; align-items: stretch; padding: 3vmin 4vmin; }
-  .now { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 0.8vmin; padding-right: 3vmin; }
-  #icon svg { width: min(15vw, 10vh); height: min(15vw, 10vh); display: block; }
-  #temp { font-size: min(13vw, 9vh); font-weight: 300; line-height: 1; }
-  #desc { font-size: min(3.5vw, 2.9vh); color: var(--muted); }
-  #minmax { font-size: min(3vw, 2.5vh); color: var(--muted); }
+  .card { background: var(--card); border-radius: 4vmin; }
 
-  .hours { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 0.6vmin;
+  /* Météo compacte : en cours à gauche, heures en ligne à droite */
+  .meteo { display: flex; align-items: center; gap: 3vmin; padding: 1.8vmin 3.4vmin; }
+  .now { display: flex; align-items: center; gap: 2vmin; flex: none; }
+  #icon svg { width: min(9vw, 7vh); height: min(9vw, 7vh); display: block; }
+  #temp { font-size: min(9vw, 6.4vh); font-weight: 300; line-height: 1; }
+  #desc { font-size: min(2.8vw, 2.3vh); color: var(--muted); margin-top: 0.4vmin; }
+  #minmax { font-size: min(2.5vw, 2.1vh); color: var(--muted); }
+  .hours { flex: 1; display: flex; justify-content: space-between; align-self: stretch; align-items: center;
     border-left: 1px solid #2a3446; padding-left: 3vmin; }
-  .hours .row { display: flex; align-items: center; justify-content: space-between; gap: 1.6vmin; }
-  .hours .h { font-size: min(3.2vw, 2.7vh); color: var(--muted); width: 9vmin; }
-  .hours .t { font-size: min(4.6vw, 3.8vh); font-weight: 500; width: 9vmin; text-align: right; }
-  .hours svg { width: min(6.4vw, 4.6vh); height: min(6.4vw, 4.6vh); }
+  .hours .col { display: flex; flex-direction: column; align-items: center; gap: 0.5vmin; }
+  .hours .h { font-size: min(2.7vw, 2.2vh); color: var(--muted); }
+  .hours .t { font-size: min(3.6vw, 3vh); font-weight: 500; }
+  .hours svg { width: min(5vw, 3.8vh); height: min(5vw, 3.8vh); }
+
+  /* Bons plans (Dealabs) */
+  .deals[hidden] { display: none; }
+  .deals { display: flex; flex-direction: column; gap: 0.8vmin; }
+  .dhead { display: flex; justify-content: space-between; align-items: baseline; }
+  .dhead b { font-size: min(2.6vw, 2.2vh); letter-spacing: .1em; color: var(--sun); }
+  .dhead span { font-size: min(2.6vw, 2.2vh); color: var(--muted); }
+  .dlist { display: flex; gap: 1.8vmin; touch-action: pan-y; }
+  a.deal { flex: 1; min-width: 0; background: var(--card); border-radius: 3.2vmin; overflow: hidden; color: var(--txt);
+    text-decoration: none; display: flex; flex-direction: column; -webkit-user-drag: none; }
+  .deal .im { position: relative; height: min(13vw, 10vh); background: #101722; }
+  .deal .im img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .deal .tp { position: absolute; left: 1.2vmin; top: 1.2vmin; background: #e8452c; color: #fff; border-radius: 2vmin;
+    padding: 0.2vmin 1.2vmin; font-size: min(2.7vw, 2.3vh); font-weight: 700; }
+  .deal .tx { padding: 1.2vmin 1.4vmin 1.4vmin; display: flex; flex-direction: column; gap: 0.4vmin; }
+  .deal .dt { font-size: min(2.6vw, 2.2vh); font-weight: 600; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical; overflow: hidden; min-height: 2.5em; }
+  .deal .pr { font-size: min(3vw, 2.5vh); font-weight: 700; color: var(--sun); min-height: 1.2em; }
 
   /* Radio */
   .radio { padding: 2.4vmin 3.6vmin; display: flex; flex-direction: column; gap: 1.8vmin; }
@@ -88,14 +107,16 @@
     padding: 1.8vmin 3.6vmin; font-size: min(3vw, 2.6vh); }
 
   @media (orientation: landscape) {
-    .wrap { display: grid; grid-template-columns: 0.9fr 1.1fr; grid-template-rows: auto auto 1fr auto auto; column-gap: 3vmin; row-gap: 2vmin; }
+    .wrap { display: grid; grid-template-columns: 0.9fr 1.1fr; grid-template-rows: auto auto 1fr auto auto; column-gap: 3vmin; row-gap: 1.8vmin; }
     .head { grid-column: 1; grid-row: 1; }
     .meteo { grid-column: 1; grid-row: 2; }
-    .photo { grid-column: 2; grid-row: 1 / 4; }
-    .radio { grid-column: 1; grid-row: 4; align-self: end; }
+    .radio { grid-column: 1; grid-row: 3 / 5; align-self: end; }
+    .deals { grid-column: 2; grid-row: 1 / 3; }
+    .photo { grid-column: 2; grid-row: 3; }
     .yt { grid-column: 2; grid-row: 4; align-self: end; }
     .foot { grid-column: 1 / 3; grid-row: 5; }
-    #time { font-size: min(13vw, 22vh); }
+    #time { font-size: min(13vw, 20vh); }
+    .deal .im { height: min(10vw, 14vh); }
   }
 </style>
 </head>
@@ -112,22 +133,29 @@
   <div class="card meteo">
     <div class="now">
       <div id="icon"></div>
-      <div id="temp">--°</div>
-      <div id="desc">Chargement…</div>
-      <div id="minmax"></div>
+      <div>
+        <div id="temp">--°</div>
+        <div id="desc">Chargement…</div>
+        <div id="minmax"></div>
+      </div>
     </div>
     <div class="hours" id="hours"></div>
   </div>
 
-  <div class="card photo" id="photo" hidden>
-    <img id="p1" alt=""><img id="p2" alt="">
-    <div class="cap"><span class="src" id="psrc"></span><div class="tit" id="pcap"></div></div>
+  <div class="deals" id="deals" hidden>
+    <div class="dhead"><b>BONS PLANS · DEALABS</b><span id="dcount"></span></div>
+    <div class="dlist" id="dlist"></div>
   </div>
 
   <a class="card yt" id="yt" hidden href="https://www.youtube.com/">
     <div class="th"><img id="ytimg" alt=""><i></i></div>
     <div class="tx"><div class="new" id="ytnew"></div><div class="ch" id="ytch"></div><div class="vt" id="yttit"></div></div>
   </a>
+
+  <div class="card photo" id="photo" hidden>
+    <img id="p1" alt=""><img id="p2" alt="">
+    <div class="cap"><span class="src" id="psrc"></span><div class="tit" id="pcap"></div></div>
+  </div>
 
   <div class="card radio">
     <div class="rtop">
@@ -175,13 +203,17 @@ const FEEDS = [
   { nom: "Sport",       url: "https://www.franceinfo.fr/sports.rss" }
 ];
 const NEWS_SEC = 15;           // secondes entre deux articles
+// Bons plans Dealabs : "hot" = les plus populaires, "nouveaux" = les plus récents
+const DEALS_URL = "https://www.dealabs.com/rss/hot";
+const DEALS_PAR_PAGE = 3;      // nombre de deals affichés en même temps
+const DEALS_MAX = 12;          // nombre de deals gardés au total
+const DEALS_SEC = 20;          // secondes entre deux pages de deals
 // Chaînes YouTube surveillées. "id" = identifiant de chaîne (commence par UC, 24 caractères).
-// Pour McFly & Carlito : colle ici leur identifiant (voir les explications), tant qu'il est vide la chaîne est ignorée.
 const YT = [
   { nom: "Galax",           id: "UCDlg0T0r9v2_XRCG8yqB2vQ" },
   { nom: "McFly & Carlito", id: "UCDPK_MTu3uTUFJXRVcTJcEw" }
 ];
-const YT_HEURES = 168;          // une vidéo reste affichée tant qu'elle a moins de 48 h
+const YT_HEURES = 48;          // une vidéo reste affichée tant qu'elle a moins de 48 h (mets 168 pour 7 jours)
 const YT_SEC = 20;             // s'il y a plusieurs vidéos récentes, secondes entre deux
 // ========================
 
@@ -252,7 +284,7 @@ async function loadWeather() {
       if (i >= j.hourly.time.length) break;
       const hh = new Date(j.hourly.time[i]).getHours();
       const el = document.createElement("div");
-      el.className = "row";
+      el.className = "col";
       el.innerHTML = '<span class="h">' + hh + ' h</span>' +
         meteo(j.hourly.weather_code[i], j.hourly.is_day[i] === 1)[0] +
         '<span class="t">' + Math.round(j.hourly.temperature_2m[i]) + '°</span>';
@@ -404,131 +436,3 @@ function aller(i, sens, essais) {
     document.getElementById("pcap").textContent = a.titre;   // texte brut, pas de HTML
   };
   pre.onerror = () => { if (moi === jeton) setTimeout(() => { if (moi === jeton) aller(i + sens, sens, essais + 1); }, 200); };   // image cassée : on saute
-  pre.src = a.img;
-}
-function lancerRotation() {
-  clearInterval(rotation);
-  rotation = setInterval(() => aller(cur + 1, 1), NEWS_SEC * 1000);
-}
-
-/* Glisser le doigt sur le cadre : vers la droite = info précédente, vers la gauche = info suivante.
-   Le défilement automatique reprend ensuite (le minuteur repart de zéro pour te laisser le temps de lire). */
-(function () {
-  const zone = document.getElementById("photo");
-  let x0 = null, y0 = 0;
-  zone.addEventListener("pointerdown", e => { x0 = e.clientX; y0 = e.clientY; });
-  zone.addEventListener("pointerup", e => {
-    if (x0 === null) return;
-    const dx = e.clientX - x0, dy = e.clientY - y0;
-    x0 = null;
-    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;   // trop court ou plutôt vertical
-    if (dx > 0) aller(cur - 1, -1); else aller(cur + 1, 1);
-    lancerRotation();
-  });
-  zone.addEventListener("pointercancel", () => { x0 = null; });
-})();
-
-loadNews(); setInterval(loadNews, 20 * 60 * 1000);
-
-/* ---------- Nouvelle vidéo YouTube ---------- */
-let videos = [], ytCur = 0, ytTimer = null, ytBloque = false;
-async function loadYT() {
-  const liste = [];
-  for (const c of YT) {
-    if (!c.id) continue;
-    try {
-      const r = await fetch("https://api.rss2json.com/v1/api.json?rss_url=" +
-        encodeURIComponent("https://www.youtube.com/feeds/videos.xml?channel_id=" + c.id));
-      const j = await r.json();
-      if (j.status !== "ok" || !j.items) continue;
-      j.items.slice(0, 5).forEach(it => {
-        const quand = new Date(String(it.pubDate).replace(" ", "T") + "Z");   // l'heure donnée est en UTC
-        const m = /[?&]v=([\w-]{11})/.exec(it.link || "");
-        if (!m || isNaN(quand)) return;
-        if (Date.now() - quand.getTime() > YT_HEURES * 3600000) return;       // trop ancienne
-        liste.push({ nom: c.nom, titre: it.title, id: m[1], quand: quand });
-      });
-    } catch (e) {}
-  }
-  liste.sort((a, b) => b.quand - a.quand);                                    // la plus récente d'abord
-  const carte = document.getElementById("yt");
-  if (!liste.length) { videos = []; carte.hidden = true; clearInterval(ytTimer); return; }
-  const avant = videos[ytCur] && videos[ytCur].id;
-  videos = liste;
-  const k = videos.findIndex(v => v.id === avant);
-  ytCur = k >= 0 ? k : 0;
-  afficherYT();
-  lancerRotationYT();
-}
-function afficherYT() {
-  const v = videos[ytCur];
-  if (!v) return;
-  const min = Math.max(0, Math.round((Date.now() - v.quand.getTime()) / 60000));
-  const t = min < 1 ? "à l'instant" : min < 60 ? "il y a " + min + " min" : min < 1440 ? "il y a " + Math.floor(min / 60) + " h" : "il y a " + Math.floor(min / 1440) + " j";
-  document.getElementById("ytnew").textContent = "NOUVELLE VIDÉO · " + t + (videos.length > 1 ? " · " + (ytCur + 1) + "/" + videos.length : "");
-  document.getElementById("ytch").textContent = v.nom;
-  document.getElementById("yttit").textContent = v.titre;
-  document.getElementById("ytimg").src = "https://i.ytimg.com/vi/" + v.id + "/mqdefault.jpg";
-  const carte = document.getElementById("yt");
-  carte.href = "https://www.youtube.com/watch?v=" + v.id;
-  carte.hidden = false;
-}
-function lancerRotationYT() {
-  clearInterval(ytTimer);
-  if (videos.length > 1) ytTimer = setInterval(() => { ytCur = (ytCur + 1) % videos.length; afficherYT(); }, YT_SEC * 1000);
-}
-/* Glisser le doigt sur la carte : droite = vidéo précédente, gauche = suivante. Un simple appui ouvre la vidéo dans YouTube. */
-(function () {
-  const zone = document.getElementById("yt");
-  let x0 = null, y0 = 0;
-  zone.addEventListener("pointerdown", e => { x0 = e.clientX; y0 = e.clientY; });
-  zone.addEventListener("pointerup", e => {
-    if (x0 === null) return;
-    const dx = e.clientX - x0, dy = e.clientY - y0;
-    x0 = null;
-    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    ytBloque = true; setTimeout(() => { ytBloque = false; }, 400);              // évite d'ouvrir YouTube après un glissement
-    if (videos.length > 1) {
-      ytCur = (ytCur + (dx > 0 ? -1 : 1) + videos.length) % videos.length;
-      afficherYT();
-      lancerRotationYT();
-    }
-  });
-  zone.addEventListener("pointercancel", () => { x0 = null; });
-  zone.addEventListener("click", e => { if (ytBloque) e.preventDefault(); });
-})();
-loadYT(); setInterval(loadYT, 10 * 60 * 1000);
-
-/* ---------- Batterie ---------- */
-function showBat(pct, charging) {
-  const box = document.getElementById("bat");
-  box.hidden = false;
-  box.classList.toggle("low", pct <= 15 && !charging);
-  document.getElementById("batFill").setAttribute("width", Math.max(0, Math.min(13, 13 * pct / 100)));
-  document.getElementById("batTxt").textContent = Math.round(pct) + " %" + (charging ? " · en charge" : "");
-}
-async function initBat() {
-  // 1) Fully Kiosk (réglage "Enable JavaScript Interface", licence PLUS)
-  if (window.fully && typeof fully.getBatteryLevel === "function") {
-    const maj = () => {
-      let ch = false;
-      try { ch = typeof fully.isPlugged === "function" ? !!fully.isPlugged() : false; } catch (e) {}
-      showBat(fully.getBatteryLevel(), ch);
-    };
-    maj(); setInterval(maj, 60000); return;
-  }
-  // 2) API navigateur
-  if (navigator.getBattery) {
-    try {
-      const b = await navigator.getBattery();
-      const maj = () => showBat(b.level * 100, b.charging);
-      maj();
-      b.addEventListener("levelchange", maj);
-      b.addEventListener("chargingchange", maj);
-    } catch (e) {}
-  }
-}
-initBat();
-</script>
-</body>
-</html>
