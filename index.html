@@ -21,16 +21,19 @@
   #date { font-size: min(3.4vw, 3vh); color: var(--muted); }
 
   .card { background: var(--card); border-radius: 4.5vmin; }
-  .now { padding: 3.6vmin 4vmin; display: flex; align-items: center; gap: 4vmin; }
-  #icon svg { width: min(15vw, 11vh); height: min(15vw, 11vh); display: block; }
-  #temp { font-size: min(11.5vw, 8.5vh); font-weight: 300; line-height: 1; }
-  #desc { font-size: min(3.5vw, 3vh); color: var(--muted); margin-top: 0.8vmin; }
-  #minmax { font-size: min(3vw, 2.6vh); color: var(--muted); }
+  .meteo { display: flex; align-items: stretch; padding: 3vmin 4vmin; }
+  .now { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 0.8vmin; padding-right: 3vmin; }
+  #icon svg { width: min(15vw, 10vh); height: min(15vw, 10vh); display: block; }
+  #temp { font-size: min(13vw, 9vh); font-weight: 300; line-height: 1; }
+  #desc { font-size: min(3.5vw, 2.9vh); color: var(--muted); }
+  #minmax { font-size: min(3vw, 2.5vh); color: var(--muted); }
 
-  .hours { padding: 2.6vmin 4vmin; display: flex; justify-content: space-between; text-align: center; }
-  .hours .h { font-size: min(2.9vw, 2.5vh); color: var(--muted); }
-  .hours .t { font-size: min(4.3vw, 3.6vh); font-weight: 500; margin-top: 0.8vmin; }
-  .hours svg { width: min(7vw, 5vh); height: min(7vw, 5vh); margin-top: 0.8vmin; }
+  .hours { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 0.6vmin;
+    border-left: 1px solid #2a3446; padding-left: 3vmin; }
+  .hours .row { display: flex; align-items: center; justify-content: space-between; gap: 1.6vmin; }
+  .hours .h { font-size: min(3.2vw, 2.7vh); color: var(--muted); width: 9vmin; }
+  .hours .t { font-size: min(4.6vw, 3.8vh); font-weight: 500; width: 9vmin; text-align: right; }
+  .hours svg { width: min(6.4vw, 4.6vh); height: min(6.4vw, 4.6vh); }
 
   /* Radio */
   .radio { padding: 3vmin 4vmin; display: flex; flex-direction: column; gap: 2.2vmin; }
@@ -57,6 +60,7 @@
   /* Journal : actualités en images */
   .photo { position: relative; overflow: hidden; flex: 1; min-height: 14vmin; background: #101722; }
   .photo[hidden] { display: none; }
+  .photo { touch-action: pan-y; }
   .photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1s; }
   .photo img.on { opacity: 1; }
   .photo .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 9vmin 3.4vmin 3vmin;
@@ -74,13 +78,12 @@
     padding: 1.8vmin 3.6vmin; font-size: min(3vw, 2.6vh); }
 
   @media (orientation: landscape) {
-    .wrap { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto 1fr auto; column-gap: 4vmin; row-gap: 2vmin; }
+    .wrap { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr auto; column-gap: 4vmin; row-gap: 2vmin; }
     .head { grid-column: 1; grid-row: 1; }
-    .now { grid-column: 1; grid-row: 2; }
-    .hours { grid-column: 1; grid-row: 3; }
-    .photo { grid-column: 2; grid-row: 1 / 4; }
-    .radio { grid-column: 2; grid-row: 4; align-self: end; }
-    .foot { grid-column: 1 / 3; grid-row: 5; }
+    .meteo { grid-column: 1; grid-row: 2; }
+    .photo { grid-column: 2; grid-row: 1 / 3; }
+    .radio { grid-column: 2; grid-row: 3; align-self: end; }
+    .foot { grid-column: 1 / 3; grid-row: 4; }
     #time { font-size: min(13vw, 22vh); }
   }
 </style>
@@ -95,16 +98,15 @@
     <div class="dd"><div id="day"></div><div id="date"></div></div>
   </div>
 
-  <div class="card now">
-    <div id="icon"></div>
-    <div>
+  <div class="card meteo">
+    <div class="now">
+      <div id="icon"></div>
       <div id="temp">--°</div>
       <div id="desc">Chargement…</div>
       <div id="minmax"></div>
     </div>
+    <div class="hours" id="hours"></div>
   </div>
-
-  <div class="card hours" id="hours"></div>
 
   <div class="card photo" id="photo" hidden>
     <img id="p1" alt=""><img id="p2" alt="">
@@ -226,9 +228,10 @@ async function loadWeather() {
       if (i >= j.hourly.time.length) break;
       const hh = new Date(j.hourly.time[i]).getHours();
       const el = document.createElement("div");
-      el.innerHTML = '<div class="h">' + hh + ' h</div>' +
+      el.className = "row";
+      el.innerHTML = '<span class="h">' + hh + ' h</span>' +
         meteo(j.hourly.weather_code[i], j.hourly.is_day[i] === 1)[0] +
-        '<div class="t">' + Math.round(j.hourly.temperature_2m[i]) + '°</div>';
+        '<span class="t">' + Math.round(j.hourly.temperature_2m[i]) + '°</span>';
       box.appendChild(el);
     }
     setErr("");
@@ -329,7 +332,7 @@ audio.volume = vol.value / 100;
 vol.addEventListener("input", () => { audio.volume = vol.value / 100; });
 
 /* ---------- Journal : actualités avec images ---------- */
-let articles = [], pIdx = 0, pFront = 1, rotation = null;
+let articles = [], cur = -1, pFront = 1, rotation = null, jeton = 0;
 function imageDe(it) {
   let u = it.thumbnail || (it.enclosure && it.enclosure.link) || "";
   if (!u) { const m = /<img[^>]+src=["']([^"']+)["']/i.exec(it.content || it.description || ""); if (m) u = m[1]; }
@@ -353,26 +356,56 @@ async function loadNews() {
   const par = noms.map(n => tous.filter(a => a.src === n));
   const melange = [];
   for (let i = 0; par.some(l => i < l.length); i++) par.forEach(l => { if (i < l.length) melange.push(l[i]); });
-  articles = melange; pIdx = 0;
+  const premiere = articles.length === 0;
+  articles = melange;
   document.getElementById("photo").hidden = false;
-  if (!rotation) { montrerArticle(); rotation = setInterval(montrerArticle, NEWS_SEC * 1000); }
+  if (premiere) { aller(0, 1); lancerRotation(); }
 }
-function montrerArticle() {
-  if (!articles.length) return;
-  const a = articles[pIdx % articles.length]; pIdx++;
+function aller(i, sens, essais) {
+  const n = articles.length;
+  if (!n) return;
+  essais = essais || 0;
+  if (essais >= n) return;
+  i = ((i % n) + n) % n;
+  const moi = ++jeton;
+  const a = articles[i];
   const cible = document.getElementById(pFront === 1 ? "p2" : "p1");
   const autre = document.getElementById(pFront === 1 ? "p1" : "p2");
   const pre = new Image();
   pre.onload = () => {
+    if (moi !== jeton) return;
+    cur = i;
     cible.src = a.img;
     cible.classList.add("on"); autre.classList.remove("on");
     pFront = pFront === 1 ? 2 : 1;
     document.getElementById("psrc").textContent = a.src;
     document.getElementById("pcap").textContent = a.titre;
   };
-  pre.onerror = () => { if (articles.length > 1) setTimeout(montrerArticle, 300); };
+  pre.onerror = () => { if (moi === jeton) setTimeout(() => { if (moi === jeton) aller(i + sens, sens, essais + 1); }, 200); };
   pre.src = a.img;
 }
+function lancerRotation() {
+  clearInterval(rotation);
+  rotation = setInterval(() => aller(cur + 1, 1), NEWS_SEC * 1000);
+}
+
+/* Glisser le doigt sur le cadre : vers la droite = info précédente, vers la gauche = info suivante.
+   Le défilement automatique reprend ensuite (le minuteur repart de zéro pour te laisser le temps de lire). */
+(function () {
+  const zone = document.getElementById("photo");
+  let x0 = null, y0 = 0;
+  zone.addEventListener("pointerdown", e => { x0 = e.clientX; y0 = e.clientY; });
+  zone.addEventListener("pointerup", e => {
+    if (x0 === null) return;
+    const dx = e.clientX - x0, dy = e.clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    if (dx > 0) aller(cur - 1, -1); else aller(cur + 1, 1);
+    lancerRotation();
+  });
+  zone.addEventListener("pointercancel", () => { x0 = null; });
+})();
+
 loadNews(); setInterval(loadNews, 20 * 60 * 1000);
 
 /* ---------- Batterie ---------- */
