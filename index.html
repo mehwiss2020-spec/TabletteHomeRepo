@@ -59,4 +59,297 @@
   .item { padding: 2.6vmin 3.6vmin; border-radius: 3.4vmin; background: var(--card);
     font-size: min(3.2vw, 2.7vh); line-height: 1.35; transition: opacity .6s; }
   .item.fade { opacity: 0; }
-  .item small { display: block; color: var(--muted);
+  .item small { display: block; color: var(--muted); font-size: min(2.5vw, 2.1vh); margin-bottom: .6vmin; }
+
+  .foot { display: flex; justify-content: space-between; align-items: center; gap: 2vmin; }
+  #err { color: #ff9a9a; font-size: min(2.5vw, 2.2vh); }
+  a.gh { color: var(--txt); text-decoration: none; background: var(--card); border-radius: 4vmin;
+    padding: 1.8vmin 3.6vmin; font-size: min(3vw, 2.6vh); }
+
+  @media (orientation: landscape) {
+    .wrap { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto 1fr auto; column-gap: 4vmin; row-gap: 2vmin; }
+    .head { grid-column: 1; grid-row: 1; }
+    .now { grid-column: 1; grid-row: 2; }
+    .hours { grid-column: 1; grid-row: 3; }
+    .radio { grid-column: 1; grid-row: 4; align-self: start; }
+    .side { grid-column: 2; grid-row: 1 / 5; display: flex; flex-direction: column; gap: 2vmin; min-height: 0; }
+    .foot { grid-column: 1 / 3; grid-row: 5; }
+    #time { font-size: min(13vw, 22vh); }
+  }
+  @media (orientation: portrait) { .side { display: contents; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div>
+      <div id="hello">Bonjour</div>
+      <h1 id="time" style="font-weight:300">--:--</h1>
+    </div>
+    <div class="dd"><div id="day"></div><div id="date"></div></div>
+  </div>
+
+  <div class="card now">
+    <div id="icon"></div>
+    <div>
+      <div id="temp">--°</div>
+      <div id="desc">Chargement…</div>
+      <div id="minmax"></div>
+    </div>
+  </div>
+
+  <div class="card hours" id="hours"></div>
+
+  <div class="card radio">
+    <div class="rtop">
+      <div class="eq" id="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div>
+        <div id="rtitle">Radio</div>
+        <div id="rstatus">Touche une station pour écouter</div>
+      </div>
+    </div>
+    <div class="rbtns" id="rbtns"></div>
+    <div class="rvol">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#9aa8bd" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>
+      <input type="range" id="vol" min="0" max="100" value="60" aria-label="Volume">
+    </div>
+    <audio id="audio" preload="none"></audio>
+  </div>
+
+  <div class="side">
+    <div class="title">Les infos du jour</div>
+    <div class="news" id="news"></div>
+  </div>
+
+  <div class="foot">
+    <div id="err"></div>
+    <a class="gh" href="https://home.google.com/">Lumières &amp; prises</a>
+  </div>
+</div>
+
+<script>
+// ====== À MODIFIER ======
+const CITY = "Paris";
+const LAT = 48.8566;
+const LON = 2.3522;
+const FEEDS = [
+  { nom: "franceinfo", url: "https://www.franceinfo.fr/titres.rss" },
+  { nom: "Le Monde",   url: "https://www.lemonde.fr/rss/une.xml" }
+];
+const NB_CARTES = 2;          // titres affichés en même temps
+const ROTATION_SEC = 12;      // durée avant de changer de titres
+
+// Radios : la page cherche le flux dans l'annuaire ouvert Radio Browser.
+// "flux" : si tu connais l'adresse exacte (https://...), mets-la ici, elle sera utilisée directement.
+const RADIOS = [
+  { nom: "NRJ",         recherche: "NRJ", pays: "FR", noms: ["nrj", "nrj france", "nrj paris"], flux: "" },
+  { nom: "IFM Tunisie", recherche: "IFM", pays: "TN", noms: ["ifm", "radio ifm", "ifm tunisie", "ifm 100.6"], flux: "" }
+];
+// ========================
+
+const SERVEURS_RADIO = [
+  "https://de1.api.radio-browser.info",
+  "https://nl1.api.radio-browser.info",
+  "https://at1.api.radio-browser.info"
+];
+
+const I = {
+  sun: c => '<svg viewBox="0 0 24 24" fill="none" stroke="'+c+'" stroke-width="1.4" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>',
+  moon: c => '<svg viewBox="0 0 24 24" fill="none" stroke="'+c+'" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
+  cloud: c => '<svg viewBox="0 0 24 24" fill="none" stroke="'+c+'" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17 8.5a4.75 4.75 0 0 1 .5 9.5z"/></svg>',
+  part: c => '<svg viewBox="0 0 24 24" fill="none" stroke="'+c+'" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="3" stroke="#ffc14d"/><path d="M8 2v1M2 8h1M3.8 3.8l.7.7M12.2 3.8l-.7.7" stroke="#ffc14d"/><path d="M8 20a3.5 3.5 0 0 1-.4-7A5 5 0 0 1 17.2 12a4 4 0 0 1 .3 8z"/></svg>',
+  rain: c => '<svg viewBox="0 0 24 24" fill="none" stroke="'+c+'" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17 5.5a4.75 4.75 0 0 1 .5 9.5"/><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/></svg>',
+  snow: c => '<svg viewBox="0 0 24 24" fill="none" stroke="'+c+'" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17 5.5a4.75 4.75 0 0 1 .5 9.5"/><path d="M8 18.5v.01M12 20v.01M16 18.5v.01"/></svg>',
+  storm: c => '<svg viewBox="0 0 24 24" fill="none" stroke="'+c+'" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17 5.5a4.75 4.75 0 0 1 .5 9.5"/><path d="M12 14l-2 4h3l-2 4"/></svg>',
+  fog: c => '<svg viewBox="0 0 24 24" fill="none" stroke="'+c+'" stroke-width="1.4" stroke-linecap="round"><path d="M4 9h16M6 13h12M4 17h16"/></svg>'
+};
+function meteo(code, jour) {
+  const sun="#ffc14d", gris="#b4c0d3", bleu="#6ea8ff";
+  if (code===0||code===1) return [jour?I.sun(sun):I.moon("#cfd8ea"), code===0?"Ciel dégagé":"Plutôt dégagé"];
+  if (code===2) return [jour?I.part(gris):I.cloud(gris), "Partiellement nuageux"];
+  if (code===3) return [I.cloud(gris), "Couvert"];
+  if (code===45||code===48) return [I.fog(gris), "Brouillard"];
+  if ((code>=51&&code<=57)) return [I.rain(bleu), "Bruine"];
+  if ((code>=61&&code<=67)||(code>=80&&code<=82)) return [I.rain(bleu), code>=80?"Averses":"Pluie"];
+  if ((code>=71&&code<=77)||code===85||code===86) return [I.snow("#dbe8ff"), "Neige"];
+  if (code>=95) return [I.storm(sun), "Orage"];
+  return [I.cloud(gris), "—"];
+}
+
+function tick() {
+  const d = new Date(), h = d.getHours();
+  document.getElementById("time").textContent = d.toLocaleTimeString("fr-FR", {hour:"2-digit", minute:"2-digit"});
+  document.getElementById("day").textContent = d.toLocaleDateString("fr-FR", {weekday:"long"});
+  document.getElementById("date").textContent = d.toLocaleDateString("fr-FR", {day:"numeric", month:"long", year:"numeric"});
+  document.getElementById("hello").textContent = h < 5 ? "Bonne nuit" : h < 12 ? "Bonjour" : h < 18 ? "Bon après-midi" : "Bonsoir";
+}
+tick(); setInterval(tick, 1000);
+
+function setErr(msg) { document.getElementById("err").textContent = msg || ""; }
+
+async function loadWeather() {
+  const url = "https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON +
+    "&current=temperature_2m,weather_code,is_day" +
+    "&hourly=temperature_2m,weather_code,is_day" +
+    "&daily=temperature_2m_max,temperature_2m_min" +
+    "&timezone=auto&forecast_days=2";
+  try {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    const [svg, txt] = meteo(j.current.weather_code, j.current.is_day === 1);
+    document.getElementById("icon").innerHTML = svg;
+    document.getElementById("temp").textContent = Math.round(j.current.temperature_2m) + "°";
+    document.getElementById("desc").textContent = txt + " · " + CITY;
+    document.getElementById("minmax").textContent =
+      "Max " + Math.round(j.daily.temperature_2m_max[0]) + "° · Min " + Math.round(j.daily.temperature_2m_min[0]) + "°";
+
+    const box = document.getElementById("hours");
+    box.innerHTML = "";
+    const now = new Date(j.current.time);
+    let start = j.hourly.time.findIndex(t => new Date(t) > now);
+    if (start < 0) start = 0;
+    for (let k = 0; k < 5; k++) {
+      const i = start + k * 2;
+      if (i >= j.hourly.time.length) break;
+      const hh = new Date(j.hourly.time[i]).getHours();
+      const el = document.createElement("div");
+      el.innerHTML = '<div class="h">' + hh + ' h</div>' +
+        meteo(j.hourly.weather_code[i], j.hourly.is_day[i] === 1)[0] +
+        '<div class="t">' + Math.round(j.hourly.temperature_2m[i]) + '°</div>';
+      box.appendChild(el);
+    }
+    setErr("");
+  } catch (e) {
+    setErr("Météo indisponible, nouvel essai bientôt…");
+  }
+}
+loadWeather(); setInterval(loadWeather, 15 * 60 * 1000);
+
+/* ---------- Radio ---------- */
+const audio = document.getElementById("audio");
+const eq = document.getElementById("eq");
+const rtitle = document.getElementById("rtitle");
+const rstatus = document.getElementById("rstatus");
+const rbtns = document.getElementById("rbtns");
+let courant = -1;
+
+function majRadio(titre, statut, enCours) {
+  rtitle.textContent = titre;
+  rstatus.textContent = statut;
+  eq.classList.toggle("on", !!enCours);
+  rbtns.querySelectorAll(".rbtn").forEach((b, i) => {
+    b.setAttribute("aria-pressed", i === courant ? "true" : "false");
+    b.querySelector("span").textContent = i === courant ? (enCours ? "En direct" : "Chargement…") : "Toucher pour écouter";
+  });
+}
+
+RADIOS.forEach((r, i) => {
+  const b = document.createElement("button");
+  b.className = "rbtn";
+  b.setAttribute("aria-pressed", "false");
+  const n = document.createElement("b"); n.textContent = r.nom;
+  const s = document.createElement("span"); s.textContent = "Toucher pour écouter";
+  b.appendChild(n); b.appendChild(s);
+  b.addEventListener("click", () => basculer(i));
+  rbtns.appendChild(b);
+});
+
+async function trouverFlux(r) {
+  if (r.flux) return r.flux;
+  if (r._url) return r._url;
+  const q = encodeURIComponent(r.recherche || r.nom);
+  for (const serveur of SERVEURS_RADIO) {
+    try {
+      const resp = await fetch(serveur + "/json/stations/search?name=" + q + "&countrycode=" + r.pays +
+        "&hidebroken=true&order=clickcount&reverse=true&limit=30");
+      if (!resp.ok) continue;
+      const liste = (await resp.json()).filter(x =>
+        x.lastcheckok === 1 && (x.url_resolved || "").startsWith("https://"));   // https seulement
+      if (!liste.length) continue;
+      const exact = liste.find(x => r.noms.includes((x.name || "").trim().toLowerCase()));
+      r._url = (exact || liste[0]).url_resolved;
+      return r._url;
+    } catch (e) { /* serveur suivant */ }
+  }
+  return null;
+}
+
+function arreter() {
+  audio.pause();
+  audio.removeAttribute("src");
+  audio.load();                       // coupe vraiment le flux
+  courant = -1;
+  majRadio("Radio", "Touche une station pour écouter", false);
+}
+
+async function basculer(i) {
+  if (courant === i) { arreter(); return; }
+  audio.pause();
+  courant = i;
+  majRadio(RADIOS[i].nom, "Recherche du flux…", false);
+  const url = await trouverFlux(RADIOS[i]);
+  if (courant !== i) return;          // une autre station a été choisie entre-temps
+  if (!url) {
+    courant = -1;
+    majRadio("Radio", "Flux introuvable pour " + RADIOS[i].nom, false);
+    return;
+  }
+  audio.src = url;
+  try {
+    await audio.play();
+  } catch (e) {
+    courant = -1;
+    majRadio("Radio", "Lecture impossible pour " + RADIOS[i].nom, false);
+  }
+}
+audio.addEventListener("playing", () => { if (courant >= 0) majRadio(RADIOS[courant].nom, "En direct", true); });
+audio.addEventListener("waiting", () => { if (courant >= 0) majRadio(RADIOS[courant].nom, "Mise en mémoire…", false); });
+audio.addEventListener("error", () => {
+  if (courant < 0) return;
+  const nom = RADIOS[courant].nom;
+  RADIOS[courant]._url = null;        // on retentera la recherche au prochain appui
+  courant = -1;
+  majRadio("Radio", "Flux indisponible pour " + nom, false);
+});
+const vol = document.getElementById("vol");
+audio.volume = vol.value / 100;
+vol.addEventListener("input", () => { audio.volume = vol.value / 100; });
+
+/* ---------- Actualités ---------- */
+let titres = [], debut = 0;
+async function loadNews() {
+  const tous = [];
+  for (const f of FEEDS) {
+    try {
+      const r = await fetch("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(f.url));
+      const j = await r.json();
+      if (j.status === "ok") j.items.slice(0, 10).forEach(it => tous.push({src: f.nom, titre: it.title}));
+    } catch (e) {}
+  }
+  if (tous.length) { titres = tous; debut = 0; showNews(); }
+}
+function showNews() {
+  const box = document.getElementById("news");
+  if (!titres.length) return;
+  box.innerHTML = "";
+  for (let k = 0; k < NB_CARTES; k++) {
+    const t = titres[(debut + k) % titres.length];
+    const el = document.createElement("div");
+    el.className = "item";
+    const s = document.createElement("small"); s.textContent = t.src;
+    el.appendChild(s);
+    el.appendChild(document.createTextNode(t.titre));   // texte brut, pas de HTML
+    box.appendChild(el);
+  }
+}
+function rotate() {
+  if (titres.length <= NB_CARTES) return;
+  const box = document.getElementById("news");
+  box.querySelectorAll(".item").forEach(e => e.classList.add("fade"));
+  setTimeout(() => { debut = (debut + NB_CARTES) % titres.length; showNews(); }, 600);
+}
+loadNews(); setInterval(loadNews, 20 * 60 * 1000); setInterval(rotate, ROTATION_SEC * 1000);
+</script>
+</body>
+</html>
